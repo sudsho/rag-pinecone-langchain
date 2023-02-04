@@ -3,3 +3,5 @@ pinecone-client==2.2.1
 openai==0.27.2
 pypdf==3.5.0
 tiktoken==0.3.0
+pyyaml==6.0
+python-dotenv==1.0.0
