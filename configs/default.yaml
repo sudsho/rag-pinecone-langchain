@@ -1,0 +1,21 @@
+# default config for rag-pinecone-langchain
+
+pinecone:
+  index_name: rag-pdfs
+  dimension: 1536
+  metric: cosine
+
+embeddings:
+  model: text-embedding-ada-002
+
+llm:
+  model: gpt-3.5-turbo
+  temperature: 0.0
+  max_tokens: 512
+
+chunking:
+  chunk_size: 500
+  chunk_overlap: 50
+
+retrieval:
+  k: 4
