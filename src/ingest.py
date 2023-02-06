@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from pypdf import PdfReader
+from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 
 def load_pdf(path):
@@ -14,9 +15,24 @@ def load_pdf(path):
     return pages
 
 
+def chunk_pages(pages, chunk_size=500, chunk_overlap=50):
+    """split per-page text into chunks. each chunk keeps its page number."""
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", " ", ""],
+    )
+    chunks = []
+    for page_num, text in pages:
+        if not text.strip():
+            continue
+        for piece in splitter.split_text(text):
+            chunks.append({"page": page_num, "text": piece})
+    return chunks
+
+
 if __name__ == "__main__":
     import sys
     pages = load_pdf(sys.argv[1])
-    print("loaded", len(pages), "pages")
-    for i, t in pages[:1]:
-        print("page", i, "->", t[:200])
+    chunks = chunk_pages(pages)
+    print("pages:", len(pages), "chunks:", len(chunks))
