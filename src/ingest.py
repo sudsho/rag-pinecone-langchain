@@ -1,6 +1,7 @@
 """ingest a PDF: load -> chunk -> embed -> upsert to pinecone."""
 from pathlib import Path
 
+import openai
 from pypdf import PdfReader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 
@@ -16,7 +17,6 @@ def load_pdf(path):
 
 
 def chunk_pages(pages, chunk_size=500, chunk_overlap=50):
-    """split per-page text into chunks. each chunk keeps its page number."""
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
@@ -29,6 +29,21 @@ def chunk_pages(pages, chunk_size=500, chunk_overlap=50):
         for piece in splitter.split_text(text):
             chunks.append({"page": page_num, "text": piece})
     return chunks
+
+
+def embed_chunks(chunks, model="text-embedding-ada-002", batch_size=64):
+    """call openai embeddings in batches. returns list of vectors."""
+    vectors = []
+    for i in range(0, len(chunks), batch_size):
+        batch = chunks[i : i + batch_size]
+        resp = openai.Embedding.create(
+            input=[c["text"] for c in batch],
+            model=model,
+        )
+        # response order matches input order
+        for j, item in enumerate(resp["data"]):
+            vectors.append(item["embedding"])
+    return vectors
 
 
 if __name__ == "__main__":
