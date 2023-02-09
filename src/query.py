@@ -2,6 +2,11 @@
 import openai
 import pinecone
 
+from langchain.chains import RetrievalQA
+from langchain.chat_models import ChatOpenAI
+from langchain.embeddings.openai import OpenAIEmbeddings
+from langchain.vectorstores import Pinecone as LCPinecone
+
 
 def embed_query(text, model="text-embedding-ada-002"):
     resp = openai.Embedding.create(input=[text], model=model)
@@ -19,3 +24,36 @@ def similarity_search(index_name, query, k=4, namespace=None):
         namespace=namespace,
     )
     return res.get("matches", [])
+
+
+def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo", temperature=0.0):
+    """LangChain RetrievalQA wired to a Pinecone vector store."""
+    embeddings = OpenAIEmbeddings(model="text-embedding-ada-002")
+    vectorstore = LCPinecone.from_existing_index(
+        index_name=index_name,
+        embedding=embeddings,
+        namespace=namespace,
+        text_key="text",
+    )
+    retriever = vectorstore.as_retriever(search_kwargs={"k": k})
+    llm = ChatOpenAI(model_name=llm_model, temperature=temperature)
+    chain = RetrievalQA.from_chain_type(
+        llm=llm,
+        chain_type="stuff",
+        retriever=retriever,
+        return_source_documents=True,
+    )
+    return chain
+
+
+def ask(chain, question):
+    """run the chain. returns dict with answer + sources."""
+    result = chain({"query": question})
+    sources = []
+    for doc in result.get("source_documents", []):
+        sources.append({
+            "page": doc.metadata.get("page"),
+            "source": doc.metadata.get("source"),
+            "snippet": doc.page_content[:200],
+        })
+    return {"answer": result["result"], "sources": sources}
