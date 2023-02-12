@@ -1,17 +1,23 @@
 """FastAPI app for the RAG service."""
-from fastapi import FastAPI
+import os
+import shutil
+import tempfile
+
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException
 from pydantic import BaseModel
 
-from src.utils import load_config, load_env
+from src.utils import load_config, load_env, get_logger
 from src.openai_client import init_openai
-from src.pinecone_client import init_pinecone
+from src.pinecone_client import init_pinecone, ensure_index
 from src.query import build_qa_chain, ask
+from src.ingest import ingest_file
 
 load_env()
 init_openai()
 init_pinecone()
 
 CFG = load_config()
+log = get_logger("api")
 
 app = FastAPI(title="rag-pinecone-langchain")
 
@@ -42,3 +48,26 @@ def ask_endpoint(req: AskRequest):
         temperature=CFG["llm"]["temperature"],
     )
     return ask(chain, req.question)
+
+
+@app.post("/upload")
+def upload(file: UploadFile = File(...), namespace: str = Form(None)):
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="only PDFs are supported")
+    ensure_index(CFG["pinecone"]["index_name"], dimension=CFG["pinecone"]["dimension"])
+    tmpdir = tempfile.mkdtemp()
+    try:
+        path = os.path.join(tmpdir, file.filename)
+        with open(path, "wb") as out:
+            shutil.copyfileobj(file.file, out)
+        result = ingest_file(
+            path=path,
+            index_name=CFG["pinecone"]["index_name"],
+            namespace=namespace,
+            chunk_size=CFG["chunking"]["chunk_size"],
+            chunk_overlap=CFG["chunking"]["chunk_overlap"],
+            embedding_model=CFG["embeddings"]["model"],
+        )
+        return {"status": "ok", **result}
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
