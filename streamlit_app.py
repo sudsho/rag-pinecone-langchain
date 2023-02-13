@@ -25,3 +25,25 @@ with st.sidebar:
                 st.success(r.json())
             else:
                 st.error(r.text)
+
+
+if "history" not in st.session_state:
+    st.session_state["history"] = []
+
+q = st.text_input("ask a question about the doc")
+if st.button("ask") and q.strip():
+    with st.spinner("thinking..."):
+        r = requests.post(f"{API_URL}/ask", json={"question": q, "namespace": namespace})
+        if r.ok:
+            data = r.json()
+            st.session_state["history"].append((q, data))
+        else:
+            st.error(r.text)
+
+for question, data in reversed(st.session_state["history"]):
+    st.markdown(f"**Q:** {question}")
+    st.markdown(f"**A:** {data['answer']}")
+    if data.get("sources"):
+        with st.expander("sources"):
+            for s in data["sources"]:
+                st.write(s)
