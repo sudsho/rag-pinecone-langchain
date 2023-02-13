@@ -1,9 +1,19 @@
 """ingest a PDF: load -> chunk -> embed -> upsert to pinecone."""
+import argparse
+import hashlib
 from pathlib import Path
 
 import openai
+import pinecone
 from pypdf import PdfReader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+from src.utils import load_config, load_env, get_logger
+from src.openai_client import init_openai
+from src.pinecone_client import init_pinecone, ensure_index
+
+
+log = get_logger("ingest")
 
 
 def load_pdf(path):
@@ -40,14 +50,72 @@ def embed_chunks(chunks, model="text-embedding-ada-002", batch_size=64):
             input=[c["text"] for c in batch],
             model=model,
         )
-        # response order matches input order
-        for j, item in enumerate(resp["data"]):
+        for item in resp["data"]:
             vectors.append(item["embedding"])
     return vectors
 
 
+def _vector_id(source, page, idx):
+    h = hashlib.md5(f"{source}::{page}::{idx}".encode()).hexdigest()
+    return h[:24]
+
+
+def upsert_chunks(index_name, source, chunks, vectors, namespace=None, batch=100):
+    """upsert (id, vector, metadata) triples into pinecone."""
+    idx = pinecone.Index(index_name)
+    items = []
+    for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
+        items.append({
+            "id": _vector_id(source, chunk["page"], i),
+            "values": vec,
+            "metadata": {
+                "source": source,
+                "page": chunk["page"],
+                "text": chunk["text"],
+            },
+        })
+    for j in range(0, len(items), batch):
+        idx.upsert(vectors=items[j : j + batch], namespace=namespace)
+    return len(items)
+
+
+def ingest_file(path, index_name, namespace=None, chunk_size=500, chunk_overlap=50,
+                embedding_model="text-embedding-ada-002"):
+    """end-to-end: read pdf, chunk, embed, upsert. returns counts."""
+    log.info("ingesting %s", path)
+    pages = load_pdf(path)
+    chunks = chunk_pages(pages, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+    log.info("chunked into %d pieces from %d pages", len(chunks), len(pages))
+    vectors = embed_chunks(chunks, model=embedding_model)
+    n = upsert_chunks(index_name, source=Path(path).name, chunks=chunks,
+                      vectors=vectors, namespace=namespace)
+    log.info("upserted %d vectors", n)
+    return {"pages": len(pages), "chunks": len(chunks), "upserted": n}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pdf", required=True)
+    parser.add_argument("--namespace", default=None)
+    parser.add_argument("--config", default="configs/default.yaml")
+    args = parser.parse_args()
+
+    load_env()
+    init_openai()
+    init_pinecone()
+
+    cfg = load_config(args.config)
+    ensure_index(cfg["pinecone"]["index_name"], dimension=cfg["pinecone"]["dimension"])
+    res = ingest_file(
+        path=args.pdf,
+        index_name=cfg["pinecone"]["index_name"],
+        namespace=args.namespace,
+        chunk_size=cfg["chunking"]["chunk_size"],
+        chunk_overlap=cfg["chunking"]["chunk_overlap"],
+        embedding_model=cfg["embeddings"]["model"],
+    )
+    print(res)
+
+
 if __name__ == "__main__":
-    import sys
-    pages = load_pdf(sys.argv[1])
-    chunks = chunk_pages(pages)
-    print("pages:", len(pages), "chunks:", len(chunks))
+    main()
