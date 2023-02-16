@@ -46,6 +46,29 @@ def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo", t
     return chain
 
 
+def stream_answer(question, matches, llm_model="gpt-3.5-turbo"):
+    """call the chat completion API with stream=True. yields token strings."""
+    context = "\n\n".join(
+        f"[page {m['metadata'].get('page')}] {m['metadata'].get('text','')}"
+        for m in matches
+    )
+    messages = [
+        {"role": "system", "content": "Answer using only the provided context. Cite page numbers."},
+        {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
+    ]
+    resp = openai.ChatCompletion.create(
+        model=llm_model,
+        messages=messages,
+        stream=True,
+        temperature=0.0,
+    )
+    for chunk in resp:
+        delta = chunk["choices"][0].get("delta", {})
+        token = delta.get("content")
+        if token:
+            yield token
+
+
 def ask(chain, question):
     """run the chain. returns dict with answer + sources."""
     result = chain({"query": question})

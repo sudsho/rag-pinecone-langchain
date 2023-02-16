@@ -4,12 +4,13 @@ import shutil
 import tempfile
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from src.utils import load_config, load_env, get_logger
 from src.openai_client import init_openai
 from src.pinecone_client import init_pinecone, ensure_index
-from src.query import build_qa_chain, ask
+from src.query import build_qa_chain, ask, similarity_search, stream_answer
 from src.ingest import ingest_file
 
 load_env()
@@ -48,6 +49,23 @@ def ask_endpoint(req: AskRequest):
         temperature=CFG["llm"]["temperature"],
     )
     return ask(chain, req.question)
+
+
+@app.post("/ask_stream")
+def ask_stream_endpoint(req: AskRequest):
+    """server-sent style streaming. yields tokens as they come from openai."""
+    matches = similarity_search(
+        index_name=CFG["pinecone"]["index_name"],
+        query=req.question,
+        k=req.k or CFG["retrieval"]["k"],
+        namespace=req.namespace,
+    )
+
+    def generate():
+        for token in stream_answer(req.question, matches, llm_model=CFG["llm"]["model"]):
+            yield token
+
+    return StreamingResponse(generate(), media_type="text/plain")
 
 
 @app.post("/upload")
