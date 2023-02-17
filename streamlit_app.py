@@ -31,19 +31,38 @@ if "history" not in st.session_state:
     st.session_state["history"] = []
 
 q = st.text_input("ask a question about the doc")
-if st.button("ask") and q.strip():
-    with st.spinner("thinking..."):
-        r = requests.post(f"{API_URL}/ask", json={"question": q, "namespace": namespace})
-        if r.ok:
-            data = r.json()
-            st.session_state["history"].append((q, data))
-        else:
-            st.error(r.text)
+col_a, col_b = st.columns(2)
+with col_a:
+    use_stream = st.checkbox("stream tokens", value=True)
+with col_b:
+    k = st.slider("top k", min_value=1, max_value=10, value=4)
 
+if st.button("ask") and q.strip():
+    payload = {"question": q, "namespace": namespace, "k": k}
+    if use_stream:
+        placeholder = st.empty()
+        acc = ""
+        with requests.post(f"{API_URL}/ask_stream", json=payload, stream=True) as r:
+            for token in r.iter_content(decode_unicode=True):
+                if token:
+                    acc += token
+                    placeholder.markdown(f"**A:** {acc}")
+        st.session_state["history"].append((q, {"answer": acc, "sources": []}))
+    else:
+        with st.spinner("thinking..."):
+            r = requests.post(f"{API_URL}/ask", json=payload)
+            if r.ok:
+                data = r.json()
+                st.session_state["history"].append((q, data))
+            else:
+                st.error(r.text)
+
+st.markdown("---")
 for question, data in reversed(st.session_state["history"]):
     st.markdown(f"**Q:** {question}")
     st.markdown(f"**A:** {data['answer']}")
     if data.get("sources"):
-        with st.expander("sources"):
+        with st.expander(f"sources ({len(data['sources'])})"):
             for s in data["sources"]:
-                st.write(s)
+                st.write(f"page {s.get('page')} -- {s.get('source')}")
+                st.caption(s.get("snippet", ""))
