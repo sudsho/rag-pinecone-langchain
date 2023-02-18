@@ -13,16 +13,22 @@ def embed_query(text, model="text-embedding-ada-002"):
     return resp["data"][0]["embedding"]
 
 
-def similarity_search(index_name, query, k=4, namespace=None):
-    """raw pinecone query for a string, returns list of matches with metadata."""
+def similarity_search(index_name, query, k=4, namespace=None, filter=None):
+    """raw pinecone query for a string, returns list of matches with metadata.
+
+    filter is a pinecone metadata filter dict, e.g. {"source": "foo.pdf"}.
+    """
     idx = pinecone.Index(index_name)
     vec = embed_query(query)
-    res = idx.query(
+    kwargs = dict(
         vector=vec,
         top_k=k,
         include_metadata=True,
         namespace=namespace,
     )
+    if filter:
+        kwargs["filter"] = filter
+    res = idx.query(**kwargs)
     return res.get("matches", [])
 
 
