@@ -32,8 +32,13 @@ def similarity_search(index_name, query, k=4, namespace=None, filter=None):
     return res.get("matches", [])
 
 
-def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo", temperature=0.0):
-    """LangChain RetrievalQA wired to a Pinecone vector store."""
+def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo",
+                   temperature=0.0, search_type="similarity", fetch_k=20, lambda_mult=0.5):
+    """LangChain RetrievalQA wired to a Pinecone vector store.
+
+    search_type: "similarity" or "mmr". mmr trades off relevance vs diversity,
+    which helps when the doc has many near-duplicate passages.
+    """
     embeddings = OpenAIEmbeddings(model="text-embedding-ada-002")
     vectorstore = LCPinecone.from_existing_index(
         index_name=index_name,
@@ -41,7 +46,14 @@ def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo", t
         namespace=namespace,
         text_key="text",
     )
-    retriever = vectorstore.as_retriever(search_kwargs={"k": k})
+    if search_type == "mmr":
+        search_kwargs = {"k": k, "fetch_k": fetch_k, "lambda_mult": lambda_mult}
+    else:
+        search_kwargs = {"k": k}
+    retriever = vectorstore.as_retriever(
+        search_type=search_type,
+        search_kwargs=search_kwargs,
+    )
     llm = ChatOpenAI(model_name=llm_model, temperature=temperature)
     chain = RetrievalQA.from_chain_type(
         llm=llm,
