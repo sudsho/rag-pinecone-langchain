@@ -47,6 +47,9 @@ def ask_endpoint(req: AskRequest):
         k=req.k or CFG["retrieval"]["k"],
         llm_model=CFG["llm"]["model"],
         temperature=CFG["llm"]["temperature"],
+        search_type=CFG["retrieval"].get("search_type", "similarity"),
+        fetch_k=CFG["retrieval"].get("fetch_k", 20),
+        lambda_mult=CFG["retrieval"].get("lambda_mult", 0.5),
     )
     return ask(chain, req.question)
 

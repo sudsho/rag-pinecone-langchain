@@ -2,14 +2,15 @@
 from langchain.prompts import PromptTemplate
 
 
-QA_PROMPT_TEMPLATE = """Use the context below to answer the question.
-If you cannot find the answer in the context, say "I don't know" -- do not make things up.
+QA_PROMPT_TEMPLATE = """You are a careful research assistant. Use ONLY the context below to answer.
+If the answer is not in the context, say "I don't know" -- never invent or guess.
+When you cite, include the page number in square brackets, e.g. [p. 3].
 
 Context:
 {context}
 
 Question: {question}
-Answer (in plain prose, cite the page number when you can):"""
+Answer:"""
 
 
 QA_PROMPT = PromptTemplate(
