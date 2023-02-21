@@ -43,6 +43,8 @@ def chunk_pages(pages, chunk_size=500, chunk_overlap=50):
 
 def embed_chunks(chunks, model="text-embedding-ada-002", batch_size=64):
     """call openai embeddings in batches. returns list of vectors."""
+    if not chunks:
+        return []
     vectors = []
     for i in range(0, len(chunks), batch_size):
         batch = chunks[i : i + batch_size]
@@ -62,6 +64,8 @@ def _vector_id(source, page, idx):
 
 def upsert_chunks(index_name, source, chunks, vectors, namespace=None, batch=100):
     """upsert (id, vector, metadata) triples into pinecone."""
+    if not chunks or not vectors:
+        return 0
     idx = pinecone.Index(index_name)
     items = []
     for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
