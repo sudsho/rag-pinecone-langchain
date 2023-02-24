@@ -73,7 +73,7 @@ def ask_stream_endpoint(req: AskRequest):
 
 @app.post("/upload")
 def upload(file: UploadFile = File(...), namespace: str = Form(None)):
-    if not file.filename.lower().endswith(".pdf"):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="only PDFs are supported")
     ensure_index(CFG["pinecone"]["index_name"], dimension=CFG["pinecone"]["dimension"])
     tmpdir = tempfile.mkdtemp()
