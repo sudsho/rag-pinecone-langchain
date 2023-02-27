@@ -9,6 +9,11 @@ services:
     container_name: rag-api
     env_file:
       - .env
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - PINECONE_API_KEY=${PINECONE_API_KEY:-}
+      - PINECONE_ENV=${PINECONE_ENV:-}
+      - PINECONE_INDEX=${PINECONE_INDEX:-rag-pdfs}
     ports:
       - "8000:8000"
     healthcheck:

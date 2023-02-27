@@ -1,0 +1,32 @@
+# sample github actions workflow. move to .github/workflows/test.yml when ready.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: setup python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+
+      - name: install
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: run tests
+        env:
+          OPENAI_API_KEY: dummy
+          PINECONE_API_KEY: dummy
+          PINECONE_ENV: dummy
+        run: pytest -q
