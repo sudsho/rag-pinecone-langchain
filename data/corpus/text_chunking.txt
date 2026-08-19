@@ -1,0 +1,20 @@
+Chunking Strategies for Documents
+
+Chunking is the process of splitting a long document into smaller pieces
+before embedding. The chunk size controls how much text each vector
+represents. Chunks that are too large blur many topics into one vector, while
+chunks that are too small lose the surrounding context needed to understand a
+sentence.
+
+A recursive character splitter tries a list of separators in order, starting
+with paragraph breaks, then line breaks, then sentences, and finally spaces.
+It keeps splitting on the largest separator that produces pieces under the
+chunk size limit. This preserves natural boundaries whenever possible.
+
+Chunk overlap repeats a small number of characters from the end of one chunk
+at the start of the next. Overlap prevents a fact that spans a boundary from
+being cut in half and lost. A typical configuration uses a chunk size of a few
+hundred to a thousand characters with an overlap of ten to twenty percent.
+
+The page number of each chunk should be carried along as metadata so that the
+final answer can cite exactly where a passage came from.

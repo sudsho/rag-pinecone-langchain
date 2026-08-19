@@ -1,14 +1,15 @@
-"""query side: similarity search against pinecone, plus a RetrievalQA chain."""
-import openai
-import pinecone
+"""query side: similarity search against pinecone, plus a RetrievalQA chain.
 
-from langchain.chains import RetrievalQA
-from langchain.chat_models import ChatOpenAI
-from langchain.embeddings.openai import OpenAIEmbeddings
-from langchain.vectorstores import Pinecone as LCPinecone
+openai / pinecone / langchain are imported lazily inside each function so this
+module imports even when those packages are absent (the offline pipeline in
+src.rag does not use this module). The real key-requiring path is unchanged; it
+just needs the packages installed at call time.
+"""
 
 
 def embed_query(text, model="text-embedding-ada-002"):
+    import openai
+
     resp = openai.Embedding.create(input=[text], model=model)
     return resp["data"][0]["embedding"]
 
@@ -18,6 +19,8 @@ def similarity_search(index_name, query, k=4, namespace=None, filter=None):
 
     filter is a pinecone metadata filter dict, e.g. {"source": "foo.pdf"}.
     """
+    import pinecone
+
     idx = pinecone.Index(index_name)
     vec = embed_query(query)
     kwargs = dict(
@@ -39,6 +42,11 @@ def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo",
     search_type: "similarity" or "mmr". mmr trades off relevance vs diversity,
     which helps when the doc has many near-duplicate passages.
     """
+    from langchain.chains import RetrievalQA
+    from langchain.chat_models import ChatOpenAI
+    from langchain.embeddings.openai import OpenAIEmbeddings
+    from langchain.vectorstores import Pinecone as LCPinecone
+
     embeddings = OpenAIEmbeddings(model="text-embedding-ada-002")
     vectorstore = LCPinecone.from_existing_index(
         index_name=index_name,
@@ -66,6 +74,8 @@ def build_qa_chain(index_name, namespace=None, k=4, llm_model="gpt-3.5-turbo",
 
 def stream_answer(question, matches, llm_model="gpt-3.5-turbo"):
     """call the chat completion API with stream=True. yields token strings."""
+    import openai
+
     context = "\n\n".join(
         f"[page {m['metadata'].get('page')}] {m['metadata'].get('text','')}"
         for m in matches

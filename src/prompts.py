@@ -1,5 +1,16 @@
 """prompt templates for the RAG chain."""
-from langchain.prompts import PromptTemplate
+try:  # pragma: no cover - exercised only when langchain is installed
+    from langchain.prompts import PromptTemplate
+except Exception:
+    # dependency free stand in supporting the two attributes the code and tests
+    # rely on: .input_variables and .format(**kwargs)
+    class PromptTemplate:
+        def __init__(self, template, input_variables):
+            self.template = template
+            self.input_variables = list(input_variables)
+
+        def format(self, **kwargs):
+            return self.template.format(**kwargs)
 
 
 QA_PROMPT_TEMPLATE = """You are a careful research assistant. Use ONLY the context below to answer.

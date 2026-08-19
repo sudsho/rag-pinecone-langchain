@@ -1,7 +1,12 @@
-.PHONY: install ingest api ui test clean docker-build docker-up docker-down
+.PHONY: install smoke ingest api ui test clean docker-build docker-up docker-down
 
 install:
 	pip install -r requirements.txt
+
+# offline end-to-end demo: no API keys, no network, no model download.
+# hashing embedder + in-memory vector store + extractive LLM.
+smoke:
+	python scripts/smoke.py
 
 ingest:
 	python -m src.ingest --pdf data/sample.pdf

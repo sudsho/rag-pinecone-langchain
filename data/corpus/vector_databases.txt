@@ -1,0 +1,21 @@
+Vector Databases and Similarity Search
+
+A vector database stores high dimensional embeddings and answers nearest
+neighbor queries over them. Each document is converted into a dense vector by
+an embedding model, and the database indexes those vectors so that a query
+vector can be matched against millions of stored vectors quickly.
+
+The most common similarity metric is cosine similarity, which measures the
+angle between two vectors and ignores their magnitude. Cosine similarity of
+one means the vectors point in the same direction, while zero means they are
+orthogonal and unrelated. Euclidean distance and dot product are also used.
+
+Pinecone is a managed vector database that provides indexes, namespaces, and
+metadata filtering. A namespace partitions the vectors inside a single index
+so that different document collections do not collide. Metadata filtering lets
+a query restrict results to vectors whose metadata matches a condition, for
+example a particular source file or page number.
+
+Retrieval quality depends heavily on the embedding model. A good embedding
+places semantically similar text close together in the vector space, so that a
+question and the passage that answers it end up near each other.

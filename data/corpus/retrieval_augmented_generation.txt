@@ -1,0 +1,22 @@
+Retrieval Augmented Generation
+
+Retrieval augmented generation, or RAG, combines a retriever with a language
+model. Instead of relying only on parameters learned during training, the
+system first retrieves relevant passages from a knowledge base and then asks
+the language model to answer using those passages as context.
+
+A RAG pipeline has four stages. First, documents are split into chunks of a
+few hundred tokens with some overlap so that context is not lost at chunk
+boundaries. Second, each chunk is embedded and stored in a vector database.
+Third, at query time the question is embedded and the top k most similar
+chunks are retrieved. Fourth, the retrieved chunks are placed into a prompt
+and the language model generates a grounded answer.
+
+Grounding the answer in retrieved text reduces hallucination, because the
+model is instructed to use only the provided context. Good RAG systems also
+cite their sources, attaching the page number or document identifier of each
+chunk that supported the answer, so a reader can verify the claim.
+
+The number of retrieved chunks, written as k, trades off recall against noise.
+A larger k retrieves more context but can dilute the prompt with irrelevant
+passages, while a smaller k is precise but may miss the answer.

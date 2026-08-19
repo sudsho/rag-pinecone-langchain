@@ -3,14 +3,20 @@ import argparse
 import hashlib
 from pathlib import Path
 
-import openai
-import pinecone
 from pypdf import PdfReader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+# Heavy / key-requiring deps are guarded so the pure helpers (chunk_pages,
+# _vector_id) and the offline pipeline import with no openai/pinecone/langchain
+# installed. They are imported lazily inside the functions that actually need a
+# real key + network.
+try:  # pragma: no cover - exercised only when langchain is installed
+    from langchain.text_splitter import RecursiveCharacterTextSplitter
+    _HAVE_LC_SPLITTER = True
+except Exception:  # fall back to the dependency free splitter
+    from src.textsplit import SimpleRecursiveSplitter as RecursiveCharacterTextSplitter
+    _HAVE_LC_SPLITTER = False
 
 from src.utils import load_config, load_env, get_logger
-from src.openai_client import init_openai
-from src.pinecone_client import init_pinecone, ensure_index
 
 
 log = get_logger("ingest")
@@ -45,6 +51,8 @@ def embed_chunks(chunks, model="text-embedding-ada-002", batch_size=64):
     """call openai embeddings in batches. returns list of vectors."""
     if not chunks:
         return []
+    import openai  # lazy: real embedding path needs a key + network
+
     vectors = []
     for i in range(0, len(chunks), batch_size):
         batch = chunks[i : i + batch_size]
@@ -66,6 +74,8 @@ def upsert_chunks(index_name, source, chunks, vectors, namespace=None, batch=100
     """upsert (id, vector, metadata) triples into pinecone."""
     if not chunks or not vectors:
         return 0
+    import pinecone  # lazy: real upsert path needs a key + network
+
     idx = pinecone.Index(index_name)
     items = []
     for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
@@ -103,6 +113,9 @@ def main():
     parser.add_argument("--namespace", default=None)
     parser.add_argument("--config", default="configs/default.yaml")
     args = parser.parse_args()
+
+    from src.openai_client import init_openai
+    from src.pinecone_client import init_pinecone, ensure_index
 
     load_env()
     init_openai()

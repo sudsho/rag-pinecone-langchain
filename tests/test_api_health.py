@@ -6,6 +6,13 @@ module doesn't require real API keys at test time.
 import importlib
 import sys
 
+import pytest
+
+# The FastAPI app is the real-service entrypoint; it needs fastapi installed.
+# The offline smoke does not exercise it, so skip cleanly when fastapi is absent
+# rather than failing the whole suite.
+pytest.importorskip("fastapi")
+
 
 def test_health_ok(monkeypatch):
     # stub out the init functions BEFORE importing src.api.main
